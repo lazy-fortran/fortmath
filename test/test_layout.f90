@@ -6,7 +6,7 @@ program test_layout
     use fortfont, only: font_t, font_open_file, font_glyph_index, font_advance_units, &
         font_glyph_extents, font_math_constant
     use fortfont_math
-    use fortmath_list, only: math_arena_t
+    use fortmath_list, only: math_arena_t, math_arena_init, new_noad, FIELD_TEXT
     use fortmath_tex, only: latex_math_parse
     use fortmath_layout
     implicit none
@@ -34,6 +34,7 @@ program test_layout
     call check_display_sum()
     call check_radical()
     call check_fence()
+    call check_text_run()
     write (*, '(a, i0, a, i0, a)') "layout: ", checked, " checks, ", failures, " failures"
     if (failures > 0) error stop 1
 
@@ -193,5 +194,33 @@ contains
         call check(top - bottom >= need, "fence: the left delimiter covers the formula")
         call check(box%w > body%w, "fence: delimiters beside the formula")
     end subroutine check_fence
+
+    subroutine check_text_run()
+        !! A text run measured by the caller: one text item as wide as the
+        !! caller says, for a run of four characters at 0.5 em each.
+        type(math_arena_t) :: a
+        type(math_box_t) :: box
+        type(math_options_t) :: opt
+        integer :: id
+        call math_arena_init(a)
+        id = new_noad(a)
+        a%noads(id)%nucleus%kind = FIELD_TEXT
+        a%noads(id)%nucleus%text = "ab c"
+        a%noads(id)%text_run = .true.
+        opt%measure => half_em
+        call math_layout(font, a, id, PT, .false., box, opt)
+        call check(box%n == 1, "text run: one item")
+        if (box%n == 1) call check(box%items(1)%kind == MATH_ITEM_TEXT .and. box%items(1)%text == "ab c" &
+            .and. abs(box%w - 20) < TOL, "text run: measured by the caller")
+    end subroutine check_text_run
+
+    subroutine half_em(text, size, w, asc, desc)
+        character(*), intent(in) :: text
+        real(dp), intent(in) :: size
+        real(dp), intent(out) :: w, asc, desc
+        w = 0.5_dp * size * len(text)
+        asc = 0.7_dp * size
+        desc = 0.2_dp * size
+    end subroutine half_em
 
 end program test_layout
