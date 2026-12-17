@@ -54,8 +54,9 @@ module fortmath_layout
         real(dp) :: fraction_pad = 0.12_dp
         ! matrices: gap between columns and least height and depth of a row, ems
         real(dp) :: column_gap = 1.0_dp, row_height = 0.84_dp, row_depth = 0.36_dp
-        ! display operators: at least the first size variant larger than the
-        ! glyph itself (Word), not only DisplayOperatorMinHeight tall
+        ! display operators at least DelimitedSubFormulaMinHeight tall too, as
+        ! Word sets them (Cambria Math: the sum's and the integral's second
+        ! size variants), not only DisplayOperatorMinHeight
         logical :: display_variant = .false.
         ! capital Greek letters italic (ISO style) instead of upright (TeX style)
         logical :: italic_capital_greek = .false.
@@ -566,7 +567,7 @@ contains
     end function integral
 
     subroutine large_operator(font, cx, style, box)
-        !! A large operator: in display style its first sz variant at least
+        !! A large operator: in display style its first size variant at least
         !! DisplayOperatorMinHeight tall; centred on the math axis.
         type(font_t), intent(in) :: font
         type(ctx_t), intent(in) :: cx
@@ -582,8 +583,8 @@ contains
         if (style < MS_TEXT) then
             call font_math_variants(font, box%glyph, .false., glyphs, adv)
             need = k(font, cx, MATH_DISPLAY_OPERATOR_MIN_HEIGHT, style)
+            if (cx%opt%display_variant) need = max(need, k(font, cx, MATH_DELIMITED_SUB_FORMULA_MIN_HEIGHT, style))
             do j = 1, size(glyphs)
-                if (cx%opt%display_variant .and. glyphs(j) == box%glyph .and. j < size(glyphs)) cycle
                 if (adv(j) * s / cx%upem >= need .or. j == size(glyphs)) then
                     if (glyphs(j) /= box%glyph) call glyph_box(font, cx, glyphs(j), cp, s, box)
                     exit
