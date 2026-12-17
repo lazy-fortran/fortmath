@@ -54,6 +54,9 @@ module fortmath_layout
         real(dp) :: fraction_pad = 0.12_dp
         ! matrices: gap between columns and least height and depth of a row, ems
         real(dp) :: column_gap = 1.0_dp, row_height = 0.84_dp, row_depth = 0.36_dp
+        ! display operators: at least the first size variant larger than the
+        ! glyph itself (Word), not only DisplayOperatorMinHeight tall
+        logical :: display_variant = .false.
         ! capital Greek letters italic (ISO style) instead of upright (TeX style)
         logical :: italic_capital_greek = .false.
         ! a formula between grown delimiters spaces as an inner atom (TeX's
@@ -580,6 +583,7 @@ contains
             call font_math_variants(font, box%glyph, .false., glyphs, adv)
             need = k(font, cx, MATH_DISPLAY_OPERATOR_MIN_HEIGHT, style)
             do j = 1, size(glyphs)
+                if (cx%opt%display_variant .and. glyphs(j) == box%glyph .and. j < size(glyphs)) cycle
                 if (adv(j) * s / cx%upem >= need .or. j == size(glyphs)) then
                     if (glyphs(j) /= box%glyph) call glyph_box(font, cx, glyphs(j), cp, s, box)
                     exit
@@ -959,6 +963,7 @@ contains
             end do
         end do
         gap = cx%opt%column_gap * sz
+        if (a%noads(id)%matrix_align) gap = 0
         total = sum(hrow) + sum(drow)
         axis = k(font, cx, MATH_AXIS_HEIGHT, style)
         y = -(total / 2 + axis)
@@ -966,8 +971,10 @@ contains
             y = y + hrow(i)
             x = 0
             do j = 1, nc
-                if (a%noads(id)%matrix_cases) then
+                if (a%noads(id)%matrix_cases .or. (a%noads(id)%matrix_align .and. mod(j, 2) == 0)) then
                     call place(body, cells(i, j), x, y)
+                else if (a%noads(id)%matrix_align) then
+                    call place(body, cells(i, j), x + wcol(j) - cells(i, j)%w, y)
                 else
                     call place(body, cells(i, j), x + (wcol(j) - cells(i, j)%w) / 2, y)
                 end if
