@@ -293,6 +293,7 @@ contains
             call layout_field(font, cx, a, a%noads(id)%sub, sub_style(style), sub)
         limits = op .and. a%noads(id)%limits .and. style < MS_TEXT .and. (op_limits .or. big(nuc)) &
             .and. .not. integral(nuc)
+        limits = limits .or. a%noads(id)%stack
         if (limits) then
             call attach_limits(font, cx, style, nuc, a%noads(id)%sup%kind /= FIELD_EMPTY, sup, &
                 a%noads(id)%sub%kind /= FIELD_EMPTY, sub, box)
@@ -853,6 +854,21 @@ contains
         end if
         box = base
         box%glyph = 0
+        if (tag > 0) then
+            ! a character stretched over (or under) the body: Office's groupChr
+            call stretch(font, cx, tag, style_size(font, cx, style), base%w, .true., brace)
+            if (a%noads(id)%below) then
+                gap = k(font, cx, MATH_STRETCH_STACK_GAP_ABOVE_MIN, style)
+                call place(box, brace, (base%w - brace%w) / 2, base%desc + gap + brace%asc)
+                box%desc = base%desc + gap + brace%asc + brace%desc
+            else
+                gap = k(font, cx, MATH_STRETCH_STACK_GAP_BELOW_MIN, style)
+                call place(box, brace, (base%w - brace%w) / 2, -(base%asc + gap + brace%desc))
+                box%asc = base%asc + gap + brace%desc + brace%asc
+            end if
+            box%w = max(base%w, brace%w)
+            return
+        end if
         select case (tag)
         case (-2)
             gap = k(font, cx, MATH_UNDERBAR_VERTICAL_GAP, style)
