@@ -26,8 +26,8 @@ module fortmath_layout
     integer, parameter, public :: MATH_ITEM_GLYPH = 1, MATH_ITEM_RULE = 2
 
     type :: math_item_t
-        !! A glyph with its origin at (x, y), or a rule with its top left
-        !! corner at (x, y) and size w by h.
+        !! A glyph with its origin at (x, y) and advance w, or a rule with its
+        !! top left corner at (x, y) and size w by h.
         integer :: kind = MATH_ITEM_GLYPH
         integer :: glyph = 0
         ! the character the glyph shows, 0 for parts of stretched glyphs
@@ -458,7 +458,7 @@ contains
         box%accent = font_math_top_accent(font, g) * s
         box%glyph = g
         box%extended = font_math_extended_shape(font, g)
-        call add(box, math_item_t(kind=MATH_ITEM_GLYPH, glyph=g, codepoint=cp, size=sz))
+        call add(box, math_item_t(kind=MATH_ITEM_GLYPH, glyph=g, codepoint=cp, size=sz, w=box%w))
     end subroutine glyph_box
 
     integer function math_styled(cp, variant, opt) result(s)
