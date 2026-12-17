@@ -216,7 +216,10 @@ contains
         id = head
         do while (id /= MATHLIST_NULL)
             if (a%noads(id)%kind == NOAD_STYLE) then
-                style = a%noads(id)%style
+                ! the rest of the list no larger than that style, cramped if
+                ! either is (Office sets the elements of a delimiter with
+                ! separators as inline math, also in display equations)
+                style = ior(max(style, a%noads(id)%style), iand(ior(style, a%noads(id)%style), 1))
             else
                 n = n + 1
                 call layout_noad(font, cx, a, id, style, boxes(n), cls(n))
