@@ -63,6 +63,9 @@ module fortmath_layout
         ! a stretched delimiter covers this share of the formula it encloses,
         ! less at most `shortfall` ems (TeX's \delimiterfactor, \delimitershortfall)
         real(dp) :: delimiter_factor = 0.901_dp, delimiter_shortfall = 0.5_dp
+        ! the delimiter's height measured against the formula's height and
+        ! depth together (Word), not twice its larger extent from the axis
+        logical :: delimiter_extent = .false.
         ! space on both sides of a fraction (TeX's \nulldelimiterspace), ems
         real(dp) :: fraction_pad = 0.12_dp
         ! matrices: gap between columns and least height and depth of a row, ems
@@ -748,6 +751,7 @@ contains
         sz = style_size(font, cx, style)
         axis = k(font, cx, MATH_AXIS_HEIGHT, style)
         half = max(asc - axis, desc + axis)
+        if (cx%opt%delimiter_extent) half = (asc + desc) / 2
         need = max(2 * half * cx%opt%delimiter_factor, 2 * half - cx%opt%delimiter_shortfall * sz)
         call stretch(font, cx, cp, sz, need, .false., box)
         call shift_box(box, (box%asc - box%desc) / 2 - axis)
