@@ -173,7 +173,7 @@ module fortmath_symbols
         1, 3, 3, 1, 3, 1, 3, 1, &
         4, 4, 1, 1, 1, 1]
 
-    public :: symbol_lookup
+    public :: symbol_lookup, symbol_class
     public :: symbol_alphabet
     public :: codepoint_utf8
 
@@ -338,6 +338,31 @@ contains
             found = .false.
         end select
     end subroutine symbol_lookup
+
+    pure integer function symbol_class(cp) result(class)
+        !! The class of a typed character (SYM_ORD, SYM_BIN, ...): the
+        !! class LaTeX gives the symbol command of that character, ASCII
+        !! punctuation and brackets as TeX classes them.
+        integer, intent(in) :: cp
+        integer :: j
+        select case (cp)
+        case (43, 45, 42, int(z'2212')); class = SYM_BIN
+        case (60, 61, 62, 58); class = SYM_REL
+        case (44, 59); class = SYM_PUNCT
+        case (40, 91, 123); class = SYM_OPEN
+        case (41, 93, 125); class = SYM_CLOSE
+        case (33, 63, 46, 47, 124, 39); class = SYM_ORD
+        case default
+            class = SYM_ORD
+            if (cp < 128) return
+            do j = 1, NCORE
+                if (CORE_CPS(j) == cp) then
+                    class = CORE_CLASSES(j)
+                    return
+                end if
+            end do
+        end select
+    end function symbol_class
 
     pure subroutine symbol_alphabet(alphabet, letter, cp, found)
         !! Map a single letter argument of a math alphabet command to its

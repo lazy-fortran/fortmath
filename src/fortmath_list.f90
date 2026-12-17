@@ -106,6 +106,11 @@ module fortmath_list
         integer, allocatable :: matrix_cells(:) ! row-major cell list heads
         logical :: bold = .false. ! bold math flag (\bm)
         logical :: limits = .true. ! display-style limits on operators
+        ! scripts over and under the nucleus in every style (Office's
+        ! limLow and limUpp, TeX's \overset and \underset)
+        logical :: stack = .false.
+        ! NOAD_OVER with a character in accent_cp: below the body, not above
+        logical :: below = .false.
         integer :: style = MS_TEXT ! assigned math style
         integer :: next = MATHLIST_NULL ! next noad id in this list
         type(span_t) :: span ! the source bytes of the noad

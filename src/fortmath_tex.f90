@@ -175,6 +175,7 @@ contains
             call parse_braced_list(s, n, pos, a, g1)
             call parse_braced_list(s, n, pos, a, g2)
             id = list_noad(a, g2)
+            a%noads(id)%stack = .true.
             if (name == 'overset') then
                 a%noads(id)%sup = list_field(g1)
             else
