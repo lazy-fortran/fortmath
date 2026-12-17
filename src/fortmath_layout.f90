@@ -1047,7 +1047,9 @@ contains
         type(math_box_t), intent(out) :: box
         real(dp) :: u, v, gap, psi, s, ic, xs, xb, w
         logical :: glyph
-        glyph = base%n == 1 .and. base%glyph > 0 .and. .not. base%extended
+        ! a large operator is a box on the axis (TeXbook rule 13): its scripts
+        ! attach to its corners like those of any box
+        glyph = base%n == 1 .and. base%glyph > 0 .and. .not. base%extended .and. .not. op
         s = style_size(font, cx, style) / cx%upem
         u = 0
         v = 0
