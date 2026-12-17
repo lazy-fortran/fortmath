@@ -70,6 +70,10 @@ module fortmath_layout
         real(dp) :: fraction_pad = 0.12_dp
         ! matrices: gap between columns and least height and depth of a row, ems
         real(dp) :: column_gap = 1.0_dp, row_height = 0.84_dp, row_depth = 0.36_dp
+        ! matrices: rows at least this far from baseline to baseline (ems),
+        ! the matrix as high as its ink, instead of rows of least height and
+        ! depth (Word); 0 for the latter
+        real(dp) :: row_pitch = 0
         ! display operators at least DelimitedSubFormulaMinHeight tall too, as
         ! Word sets them (Cambria Math: the sum's and the integral's second
         ! size variants), not only DisplayOperatorMinHeight
@@ -982,7 +986,7 @@ contains
         type(math_box_t), intent(out) :: box
         type(math_box_t), allocatable :: cells(:, :)
         type(math_box_t) :: body, l
-        real(dp), allocatable :: wcol(:), hrow(:), drow(:)
+        real(dp), allocatable :: wcol(:), hrow(:), drow(:), base(:)
         real(dp) :: sz, gap, y, x, total, axis
         integer :: nr, nc, i, j, cell_style
         nr = a%noads(id)%matrix_nrows
@@ -995,6 +999,10 @@ contains
         wcol = 0
         hrow = cx%opt%row_height * sz
         drow = cx%opt%row_depth * sz
+        if (cx%opt%row_pitch > 0) then
+            hrow = 0
+            drow = 0
+        end if
         do i = 1, nr
             do j = 1, nc
                 if ((i - 1) * nc + j > size(a%noads(id)%matrix_cells)) cycle
@@ -1007,11 +1015,19 @@ contains
         end do
         gap = cx%opt%column_gap * sz
         if (a%noads(id)%matrix_align) gap = 0
-        total = sum(hrow) + sum(drow)
+        allocate (base(nr))
+        base(1) = hrow(1)
+        do i = 2, nr
+            if (cx%opt%row_pitch > 0) then
+                base(i) = base(i - 1) + max(cx%opt%row_pitch * sz, drow(i - 1) + hrow(i))
+            else
+                base(i) = base(i - 1) + drow(i - 1) + hrow(i)
+            end if
+        end do
+        total = base(nr) + drow(nr)
         axis = k(font, cx, MATH_AXIS_HEIGHT, style)
-        y = -(total / 2 + axis)
         do i = 1, nr
-            y = y + hrow(i)
+            y = -(total / 2 + axis) + base(i)
             x = 0
             do j = 1, nc
                 if (a%noads(id)%matrix_cases .or. (a%noads(id)%matrix_align .and. mod(j, 2) == 0)) then
@@ -1023,7 +1039,6 @@ contains
                 end if
                 x = x + wcol(j) + gap
             end do
-            y = y + drow(i)
         end do
         body%w = sum(wcol) + gap * (nc - 1)
         body%asc = total / 2 + axis
