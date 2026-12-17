@@ -23,16 +23,29 @@ module fortmath_layout
     private
     public :: math_layout, math_box_t, math_item_t, math_options_t, math_styled
 
-    integer, parameter, public :: MATH_ITEM_GLYPH = 1, MATH_ITEM_RULE = 2
+    integer, parameter, public :: MATH_ITEM_GLYPH = 1, MATH_ITEM_RULE = 2, MATH_ITEM_TEXT = 3
+
+    abstract interface
+        subroutine text_measure(text, size, w, asc, desc)
+            !! The advance, height and depth in points of text set in the
+            !! document's text font at `size` points.
+            import :: dp
+            character(*), intent(in) :: text
+            real(dp), intent(in) :: size
+            real(dp), intent(out) :: w, asc, desc
+        end subroutine text_measure
+    end interface
 
     type :: math_item_t
-        !! A glyph with its origin at (x, y) and advance w, or a rule with its
-        !! top left corner at (x, y) and size w by h.
+        !! A glyph with its origin at (x, y) and advance w, a rule with its
+        !! top left corner at (x, y) and size w by h, or text in the text
+        !! font with its baseline starting at (x, y).
         integer :: kind = MATH_ITEM_GLYPH
         integer :: glyph = 0
         ! the character the glyph shows, 0 for parts of stretched glyphs
         integer :: codepoint = 0
         real(dp) :: x = 0, y = 0, size = 0, w = 0, h = 0
+        character(len=:), allocatable :: text
     end type math_item_t
 
     type :: math_box_t
@@ -60,6 +73,10 @@ module fortmath_layout
         logical :: display_variant = .false.
         ! capital Greek letters italic (ISO style) instead of upright (TeX style)
         logical :: italic_capital_greek = .false.
+        ! text runs (normal text in Office, quoted text in Typst) measured
+        ! in the document's text font; without it they are set upright in
+        ! the math font
+        procedure(text_measure), pointer, nopass :: measure => null()
         ! a formula between grown delimiters spaces as an inner atom (TeX's
         ! \left...\right), else as an ordinary one (Word)
         logical :: inner_fences = .true.
@@ -283,7 +300,8 @@ contains
             nuc%w = 0
             cls = -1
         case default
-            call layout_field(font, cx, a, a%noads(id)%nucleus, style, nuc, fcls, named_limits)
+            call layout_field(font, cx, a, a%noads(id)%nucleus, style, nuc, fcls, named_limits, &
+                a%noads(id)%text_run)
             if (a%noads(id)%kind <= NOAD_INNER) cls = a%noads(id)%kind
             if (cls == NOAD_ORD) cls = fcls
             op = cls == NOAD_OP
@@ -310,7 +328,7 @@ contains
         end if
     end subroutine layout_noad
 
-    recursive subroutine layout_field(font, cx, a, f, style, box, cls, limits)
+    recursive subroutine layout_field(font, cx, a, f, style, box, cls, limits, text_run)
         !! A nucleus or script: a character, a text or a sub-list; cls the
         !! class a symbol or operator name gives, limits for names like lim.
         type(font_t), intent(in) :: font
@@ -321,8 +339,11 @@ contains
         type(math_box_t), intent(out) :: box
         integer, intent(out), optional :: cls
         logical, intent(out), optional :: limits
+        logical, intent(in), optional :: text_run
         integer :: cp, c, pos, n, sym
-        logical :: found
+        logical :: found, run
+        run = .false.
+        if (present(text_run)) run = text_run
         if (present(cls)) cls = NOAD_ORD
         if (present(limits)) limits = .false.
         select case (f%kind)
@@ -332,6 +353,10 @@ contains
             call layout_list(font, cx, a, f%list_id, style, box)
         case (FIELD_TEXT)
             if (.not. allocated(f%text)) return
+            if (run .and. associated(cx%opt%measure)) then
+                call run_box(cx, f%text, style_size(font, cx, style), box)
+                return
+            end if
             if (f%variant == MV_SYMBOL) then
                 if (operator_name(f%text, found)) then
                     call text_box(font, cx, f%text, MV_UPRIGHT, style, box)
@@ -366,6 +391,16 @@ contains
             end if
         end select
     end subroutine layout_field
+
+    subroutine run_box(cx, text, sz, box)
+        !! Text in the document's text font, as the caller measures it.
+        type(ctx_t), intent(in) :: cx
+        character(*), intent(in) :: text
+        real(dp), intent(in) :: sz
+        type(math_box_t), intent(out) :: box
+        call cx%opt%measure(text, sz, box%w, box%asc, box%desc)
+        call add(box, math_item_t(kind=MATH_ITEM_TEXT, size=sz, w=box%w, text=text))
+    end subroutine run_box
 
     pure integer function text_char(c) result(m)
         !! The math character of a typed one: minus for the hyphen, the
