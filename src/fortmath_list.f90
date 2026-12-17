@@ -102,6 +102,9 @@ module fortmath_list
         integer :: matrix_nrows = 0 ! number of rows for NOAD_MATRIX
         integer :: matrix_ncols = 0 ! number of columns for NOAD_MATRIX
         logical :: matrix_cases = .false. ! cases-style left brace/no close
+        ! columns right and left aligned in turn, without gaps, as TeX's
+        ! align and Office's eqArr align at their marks
+        logical :: matrix_align = .false.
         logical :: matrix_vector = .false. ! vec-style one-column matrix
         integer, allocatable :: matrix_cells(:) ! row-major cell list heads
         logical :: bold = .false. ! bold math flag (\bm)
