@@ -56,6 +56,9 @@ module fortmath_layout
         real(dp) :: column_gap = 1.0_dp, row_height = 0.84_dp, row_depth = 0.36_dp
         ! capital Greek letters italic (ISO style) instead of upright (TeX style)
         logical :: italic_capital_greek = .false.
+        ! a formula between grown delimiters spaces as an inner atom (TeX's
+        ! \left...\right), else as an ordinary one (Word)
+        logical :: inner_fences = .true.
     end type math_options_t
 
     type :: ctx_t
@@ -271,7 +274,7 @@ contains
             call layout_matrix(font, cx, a, id, style, nuc)
         case (NOAD_FENCE)
             call layout_fence(font, cx, a, id, style, nuc)
-            cls = NOAD_INNER
+            cls = merge(NOAD_INNER, NOAD_ORD, cx%opt%inner_fences)
         case (NOAD_GLUE)
             nuc%w = 0
             cls = -1
@@ -816,16 +819,22 @@ contains
         type(math_box_t), intent(out) :: box
         type(math_box_t) :: base, acc
         real(dp) :: at, delta
+        integer :: x0, y0, x1, y1
         if (a%noads(id)%body_id /= MATHLIST_NULL) then
             call layout_list(font, cx, a, a%noads(id)%body_id, ior(style, 1), base)
         else
             call layout_field(font, cx, a, a%noads(id)%nucleus, ior(style, 1), base)
         end if
         call char_box(font, cx, a%noads(id)%accent_cp, style, acc)
-        if (acc%w < base%w .and. base%n > 1) &
+        if (acc%w > 0 .and. acc%w < base%w .and. base%n > 1) &
             call stretch(font, cx, a%noads(id)%accent_cp, style_size(font, cx, style), base%w, .true., acc)
         at = base%w / 2
         if (base%accent >= 0 .and. base%n == 1) at = base%accent
+        if (acc%w <= 0 .and. acc%glyph > 0) then
+            ! a combining mark draws left of its origin: its ink's middle attaches
+            call font_glyph_extents(font, acc%glyph, x0, y0, x1, y1)
+            acc%accent = (x0 + x1) / 2.0_dp * acc%items(1)%size / cx%upem
+        end if
         if (acc%accent < 0) acc%accent = acc%w / 2
         delta = max(0.0_dp, base%asc - k(font, cx, MATH_ACCENT_BASE_HEIGHT, style))
         box = base
