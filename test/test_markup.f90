@@ -29,6 +29,8 @@ program test_markup
     call omml('\left(a\right)', '<m:d>')
     call omml('\begin{pmatrix}a & b\end{pmatrix}', '<m:m>')
     call omml('\hat{x}', '<m:acc>')
+    call omml('\text{max}', '<m:rPr><m:nor/></m:rPr>')
+    call word_runs()
     if (failures > 0) error stop 1
     print '(a)', "markup: all checks passed"
 
@@ -72,6 +74,32 @@ contains
             print '(a)', "FAIL: Office Math of " // latex // " lacks " // tag // ": " // s
         end if
     end subroutine omml
+
+    subroutine word_runs()
+        !! Word's run properties go into every math run.
+        type(math_arena_t) :: a
+        integer :: head
+        character(len=:), allocatable :: s
+        call latex_math_parse('x+\frac{1}{y}', a, head)
+        s = noad_to_omml(a, head, '<w:rPr><w:sz w:val="20"/></w:rPr>')
+        if (count_of(s, '<w:sz w:val="20"/>') /= count_of(s, '<m:r>')) then
+            failures = failures + 1
+            print '(a)', "FAIL: Word run properties in every math run: " // s
+        end if
+    end subroutine word_runs
+
+    integer function count_of(s, what) result(n)
+        character(*), intent(in) :: s, what
+        integer :: k, j
+        n = 0
+        k = 1
+        do
+            j = index(s(k:), what)
+            if (j == 0) return
+            n = n + 1
+            k = k + j + len(what) - 1
+        end do
+    end function count_of
 
     function entities(s) result(t)
         !! Non-ASCII characters as decimal character references.
