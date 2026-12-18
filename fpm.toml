@@ -16,5 +16,5 @@ implicit-external = false
 source-form = "free"
 
 [dependencies]
-fortstd = { git = "https://github.com/lazy-fortran/fortstd.git", rev = "77d04bdcdaf864cc1cda6db38113166ab55f15c4" }
+fortstd = { git = "https://github.com/lazy-fortran/fortstd.git", rev = "b4fd5052207c8229775782816e6138fcbf94fa1b" }
 fortfont = { git = "https://github.com/lazy-fortran/fortfont.git", rev = "4a1c97cde344603b91f81d5f94585046c467f01f" }
