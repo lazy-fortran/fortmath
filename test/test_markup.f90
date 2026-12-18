@@ -32,6 +32,7 @@ program test_markup
     call omml('\text{max}', '<m:rPr><m:nor/></m:rPr>')
     call word_runs()
     call nested_operators()
+    call not_math()
     if (failures > 0) error stop 1
     print '(a)', "markup: all checks passed"
 
@@ -75,6 +76,21 @@ contains
             print '(a)', "FAIL: Office Math of " // latex // " lacks " // tag // ": " // s
         end if
     end subroutine omml
+
+    subroutine not_math()
+        !! A document that only declares the MathML namespace (a chart's) is
+        !! no formula.
+        type(math_arena_t) :: a
+        type(status_t) :: st
+        integer :: head
+        logical :: display
+        call mathml_parse('<office:document-content xmlns:office="urn:x" xmlns:math="http://www.w3.org/1998/' // &
+            'Math/MathML"><office:body/></office:document-content>', a, head, display, st)
+        if (st%ok()) then
+            failures = failures + 1
+            print '(a)', "FAIL: a chart's content is not read as a formula"
+        end if
+    end subroutine not_math
 
     subroutine nested_operators()
         !! Three integrals with limits of several atoms, each the argument
