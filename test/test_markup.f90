@@ -31,6 +31,7 @@ program test_markup
     call omml('\hat{x}', '<m:acc>')
     call omml('\text{max}', '<m:rPr><m:nor/></m:rPr>')
     call word_runs()
+    call nested_operators()
     if (failures > 0) error stop 1
     print '(a)', "markup: all checks passed"
 
@@ -74,6 +75,26 @@ contains
             print '(a)', "FAIL: Office Math of " // latex // " lacks " // tag // ": " // s
         end if
     end subroutine omml
+
+    subroutine nested_operators()
+        !! Three integrals with limits of several atoms, each the argument
+        !! of the one before, as Word stores them.
+        type(math_arena_t) :: a
+        type(status_t) :: st
+        integer :: head
+        logical :: display
+        character(len=:), allocatable :: s, lim
+        lim = '<mrow><mo>-</mo><mi>&#960;</mi><mo>/</mo><mn>2</mn></mrow><mrow><mi>&#960;</mi><mo>/</mo><mn>2</mn></mrow>'
+        call mathml_parse('<math><munderover><mo largeop="true">&#8747;</mo>' // lim // '</munderover><mrow>' // &
+            '<munderover><mo largeop="true">&#8747;</mo>' // lim // '</munderover><mrow><munderover>' // &
+            '<mo largeop="true">&#8747;</mo>' // lim // '</munderover><mrow><mi>f</mi><mi>x</mi></mrow></mrow>' // &
+            '</mrow></math>', a, head, display, st)
+        s = noad_to_omml(a, head, '<w:rPr/>')
+        if (scan(s, achar(0)) > 0 .or. count_of(s, '<m:nary>') /= 3 .or. index(s, '>f</m:t>') == 0) then
+            failures = failures + 1
+            print '(a)', "FAIL: nested operators written whole: " // s
+        end if
+    end subroutine nested_operators
 
     subroutine word_runs()
         !! Word's run properties go into every math run.
