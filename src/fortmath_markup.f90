@@ -3,7 +3,7 @@ module fortmath_markup
     !! Math (OMML, Word's m:oMath) and MathML (OpenDocument formulas). Both
     !! writers walk the same IR as the LaTeX and Typst writers; the MathML
     !! reader builds that IR, so MathML -> list -> MathML is a fixpoint.
-    use fortstd, only: builder_t, utf8_next, status_t
+    use fortstd, only: builder_t, utf8_next, status_t, status_fail, STD_ERR_FORMAT
     use fortstd_xml, only: xml_doc_t, xml_parse, xml_local, xml_attr, xml_content, xml_escape, XML_ELEMENT
     use fortmath_list, only: math_arena_t, math_field_t, new_noad, MATHLIST_NULL, FIELD_EMPTY, FIELD_CHAR, &
         FIELD_LIST, FIELD_TEXT, NOAD_ORD, NOAD_OP, NOAD_BIN, NOAD_REL, NOAD_OPEN, NOAD_CLOSE, NOAD_PUNCT, &
@@ -452,6 +452,10 @@ contains
         call xml_parse(text, x, st)
         if (.not. st%ok()) return
         root = x%root
+        if (xml_local(x, root) /= "math") then
+            st = status_fail(STD_ERR_FORMAT, "not MathML: the root is no math element")
+            return
+        end if
         display = xml_attr(x, root, "display") == "block"
         head = children(x, a, root)
     end subroutine mathml_parse
