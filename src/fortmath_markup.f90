@@ -55,36 +55,45 @@ contains
         type(math_arena_t), intent(in) :: a
         integer, intent(in) :: id, body
         character(*), intent(in) :: wp
-        character(len=:), allocatable :: s, e, pr, op, sub_s, sup_s, body_s
+        character(len=:), allocatable :: s, e, pr, op, sub_s, sup_s, body_s, p_num, p_den, p_body, p_index, &
+            p_sub, p_sup
         integer :: r, c
+        ! every part first: gfortran loses recursive results concatenated
+        ! in one expression
         op = text_of(a, a%noads(id)%nucleus)
+        p_num = noad_to_omml(a, a%noads(id)%num_id, wp)
+        p_den = noad_to_omml(a, a%noads(id)%den_id, wp)
+        p_body = noad_to_omml(a, a%noads(id)%body_id, wp)
+        p_index = noad_to_omml(a, a%noads(id)%index_id, wp)
+        p_sub = field_omml(a, a%noads(id)%sub, wp)
+        p_sup = field_omml(a, a%noads(id)%sup, wp)
         associate (n => a%noads(id))
             select case (n%kind)
             case (NOAD_FRAC)
                 pr = ""
                 if (.not. n%fraction_rule) pr = '<m:fPr><m:type m:val="noBar"/></m:fPr>'
-                s = '<m:f>' // pr // '<m:num>' // noad_to_omml(a, n%num_id, wp) // '</m:num><m:den>' // &
-                    noad_to_omml(a, n%den_id, wp) // '</m:den></m:f>'
+                s = '<m:f>' // pr // '<m:num>' // p_num // '</m:num><m:den>' // &
+                    p_den // '</m:den></m:f>'
             case (NOAD_RADICAL)
                 if (n%index_id == MATHLIST_NULL) then
                     s = '<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>' // &
-                        noad_to_omml(a, n%body_id, wp) // '</m:e></m:rad>'
+                        p_body // '</m:e></m:rad>'
                 else
-                    s = '<m:rad><m:deg>' // noad_to_omml(a, n%index_id, wp) // '</m:deg><m:e>' // &
-                        noad_to_omml(a, n%body_id, wp) // '</m:e></m:rad>'
+                    s = '<m:rad><m:deg>' // p_index // '</m:deg><m:e>' // &
+                        p_body // '</m:e></m:rad>'
                 end if
             case (NOAD_ACC)
                 s = '<m:acc><m:accPr><m:chr m:val="' // xml_escape(codepoint_utf8(n%accent_cp), attribute=.true.) // &
-                    '"/></m:accPr><m:e>' // noad_to_omml(a, n%body_id, wp) // '</m:e></m:acc>'
+                    '"/></m:accPr><m:e>' // p_body // '</m:e></m:acc>'
             case (NOAD_OVER)
                 if (n%accent_cp < 0) then
                     s = '<m:bar><m:barPr><m:pos m:val="' // trim(merge("bot", "top", n%accent_cp == -2)) // &
-                        '"/></m:barPr><m:e>' // noad_to_omml(a, n%body_id, wp) // '</m:e></m:bar>'
+                        '"/></m:barPr><m:e>' // p_body // '</m:e></m:bar>'
                 else
                     s = '<m:groupChr><m:groupChrPr><m:chr m:val="' // &
                         xml_escape(codepoint_utf8(n%accent_cp), attribute=.true.) // '"/><m:pos m:val="' // &
                         trim(merge("bot", "top", n%below)) // '"/></m:groupChrPr><m:e>' // &
-                        noad_to_omml(a, n%body_id, wp) // '</m:e></m:groupChr>'
+                        p_body // '</m:e></m:groupChr>'
                 end if
             case (NOAD_FENCE)
                 s = omml_fence(a, id, wp)
@@ -122,8 +131,8 @@ contains
                     .and. (body /= MATHLIST_NULL .or. n%sub%kind /= FIELD_EMPTY .or. n%sup%kind /= FIELD_EMPTY)) then
                     ! the parts first: gfortran loses recursive results
                     ! concatenated with the result variable
-                    sub_s = field_omml(a, n%sub, wp)
-                    sup_s = field_omml(a, n%sup, wp)
+                    sub_s = p_sub
+                    sup_s = p_sup
                     body_s = body_omml(a, body, wp)
                     pr = '<m:naryPr><m:chr m:val="' // xml_escape(op, attribute=.true.) // &
                         '"/><m:limLoc m:val="' // trim(merge("undOvr", "subSup", n%limits)) // '"/>'
@@ -143,16 +152,16 @@ contains
                 ! a prescript: scripts on an empty nucleus before a group
                 e = field_omml(a, n%nucleus, wp)
                 if (n%stack .and. n%sub%kind /= FIELD_EMPTY) then
-                    s = '<m:limLow><m:e>' // e // '</m:e><m:lim>' // field_omml(a, n%sub, wp) // '</m:lim></m:limLow>'
+                    s = '<m:limLow><m:e>' // e // '</m:e><m:lim>' // p_sub // '</m:lim></m:limLow>'
                 else if (n%stack .and. n%sup%kind /= FIELD_EMPTY) then
-                    s = '<m:limUpp><m:e>' // e // '</m:e><m:lim>' // field_omml(a, n%sup, wp) // '</m:lim></m:limUpp>'
+                    s = '<m:limUpp><m:e>' // e // '</m:e><m:lim>' // p_sup // '</m:lim></m:limUpp>'
                 else if (n%sub%kind /= FIELD_EMPTY .and. n%sup%kind /= FIELD_EMPTY) then
-                    s = '<m:sSubSup><m:e>' // e // '</m:e><m:sub>' // field_omml(a, n%sub, wp) // '</m:sub><m:sup>' // &
-                        field_omml(a, n%sup, wp) // '</m:sup></m:sSubSup>'
+                    s = '<m:sSubSup><m:e>' // e // '</m:e><m:sub>' // p_sub // '</m:sub><m:sup>' // &
+                        p_sup // '</m:sup></m:sSubSup>'
                 else if (n%sub%kind /= FIELD_EMPTY) then
-                    s = '<m:sSub><m:e>' // e // '</m:e><m:sub>' // field_omml(a, n%sub, wp) // '</m:sub></m:sSub>'
+                    s = '<m:sSub><m:e>' // e // '</m:e><m:sub>' // p_sub // '</m:sub></m:sSub>'
                 else if (n%sup%kind /= FIELD_EMPTY) then
-                    s = '<m:sSup><m:e>' // e // '</m:e><m:sup>' // field_omml(a, n%sup, wp) // '</m:sup></m:sSup>'
+                    s = '<m:sSup><m:e>' // e // '</m:e><m:sup>' // p_sup // '</m:sup></m:sSup>'
                 else
                     s = e
                 end if
@@ -166,7 +175,7 @@ contains
         type(math_arena_t), intent(in) :: a
         integer, intent(in) :: id
         character(*), intent(in) :: wp
-        character(len=:), allocatable :: s, sep, elements
+        character(len=:), allocatable :: s, sep, elements, part
         integer :: k
         sep = ""
         elements = ""
@@ -176,7 +185,8 @@ contains
                 k = a%noads(k)%next
                 do while (k /= MATHLIST_NULL)
                     if (is_group(a, k)) then
-                        elements = elements // '<m:e>' // noad_to_omml(a, a%noads(k)%nucleus%list_id, wp) // '</m:e>'
+                        part = noad_to_omml(a, a%noads(k)%nucleus%list_id, wp)
+                        elements = elements // '<m:e>' // part // '</m:e>'
                     else
                         sep = text_of(a, a%noads(k)%nucleus)
                     end if
@@ -184,7 +194,10 @@ contains
                 end do
             end if
         end if
-        if (len(elements) == 0) elements = '<m:e>' // noad_to_omml(a, a%noads(id)%body_id, wp) // '</m:e>'
+        if (len(elements) == 0) then
+            part = noad_to_omml(a, a%noads(id)%body_id, wp)
+            elements = '<m:e>' // part // '</m:e>'
+        end if
         s = '<m:d><m:dPr><m:begChr m:val="' // xml_escape(delim(a%noads(id)%left_delim_cp), attribute=.true.) // &
             '"/>'
         if (len(sep) > 0) s = s // '<m:sepChr m:val="' // xml_escape(sep, attribute=.true.) // '"/>'
@@ -268,42 +281,49 @@ contains
     recursive function mathml_one(a, id) result(s)
         type(math_arena_t), intent(in) :: a
         integer, intent(in) :: id
-        character(len=:), allocatable :: s, e, cell_s
+        character(len=:), allocatable :: s, e, cell_s, p_num, p_den, p_body, p_index, p_sub, p_sup
         integer :: r, c
+        ! every part first, as in omml_one
+        p_num = noad_to_mathml(a, a%noads(id)%num_id)
+        p_den = noad_to_mathml(a, a%noads(id)%den_id)
+        p_body = noad_to_mathml(a, a%noads(id)%body_id)
+        p_index = noad_to_mathml(a, a%noads(id)%index_id)
+        p_sub = field_mathml(a, a%noads(id)%sub, NOAD_ORD)
+        p_sup = field_mathml(a, a%noads(id)%sup, NOAD_ORD)
         associate (n => a%noads(id))
             select case (n%kind)
             case (NOAD_FRAC)
                 s = '<mfrac'
                 if (.not. n%fraction_rule) s = s // ' linethickness="0"'
-                e = mrow(noad_to_mathml(a, n%num_id))
-                cell_s = mrow(noad_to_mathml(a, n%den_id))
+                e = mrow(p_num)
+                cell_s = mrow(p_den)
                 s = s // '>' // e // cell_s // '</mfrac>'
                 e = ""
             case (NOAD_RADICAL)
                 if (n%index_id == MATHLIST_NULL) then
-                    s = '<msqrt>' // noad_to_mathml(a, n%body_id) // '</msqrt>'
+                    s = '<msqrt>' // p_body // '</msqrt>'
                 else
-                    s = '<mroot>' // mrow(noad_to_mathml(a, n%body_id)) // mrow(noad_to_mathml(a, n%index_id)) // &
+                    s = '<mroot>' // mrow(p_body) // mrow(p_index) // &
                         '</mroot>'
                 end if
             case (NOAD_ACC)
-                s = '<mover accent="true">' // mrow(noad_to_mathml(a, n%body_id)) // '<mo>' // &
+                s = '<mover accent="true">' // mrow(p_body) // '<mo>' // &
                     xml_escape(codepoint_utf8(n%accent_cp)) // '</mo></mover>'
             case (NOAD_OVER)
                 if (n%accent_cp == -1) then
-                    s = '<mover>' // mrow(noad_to_mathml(a, n%body_id)) // '<mo>' // codepoint_utf8(OVERLINE) // &
+                    s = '<mover>' // mrow(p_body) // '<mo>' // codepoint_utf8(OVERLINE) // &
                         '</mo></mover>'
                 else if (n%accent_cp == -2) then
-                    s = '<munder>' // mrow(noad_to_mathml(a, n%body_id)) // '<mo>' // codepoint_utf8(UNDERLINE) // &
+                    s = '<munder>' // mrow(p_body) // '<mo>' // codepoint_utf8(UNDERLINE) // &
                         '</mo></munder>'
                 else
-                    s = '<' // trim(merge("munder", "mover ", n%below)) // '>' // mrow(noad_to_mathml(a, n%body_id)) // &
+                    s = '<' // trim(merge("munder", "mover ", n%below)) // '>' // mrow(p_body) // &
                         '<mo stretchy="true">' // xml_escape(codepoint_utf8(n%accent_cp)) // '</mo></' // &
                         trim(merge("munder", "mover ", n%below)) // '>'
                 end if
             case (NOAD_FENCE)
                 s = '<mrow><mo fence="true" form="prefix">' // xml_escape(delim(n%left_delim_cp)) // '</mo>' // &
-                    noad_to_mathml(a, n%body_id) // '<mo fence="true" form="postfix">' // &
+                    p_body // '<mo fence="true" form="postfix">' // &
                     xml_escape(delim(n%right_delim_cp)) // '</mo></mrow>'
             case (NOAD_MATRIX)
                 s = '<mtable'
@@ -326,20 +346,20 @@ contains
                     s = e
                 else if (n%stack .or. (is_operator(a, id) .and. n%limits)) then
                     if (n%sub%kind /= FIELD_EMPTY .and. n%sup%kind /= FIELD_EMPTY) then
-                        s = '<munderover>' // wrap(e) // wrap(field_mathml(a, n%sub, NOAD_ORD)) // &
-                            wrap(field_mathml(a, n%sup, NOAD_ORD)) // '</munderover>'
+                        s = '<munderover>' // wrap(e) // wrap(p_sub) // &
+                            wrap(p_sup) // '</munderover>'
                     else if (n%sub%kind /= FIELD_EMPTY) then
-                        s = '<munder>' // wrap(e) // wrap(field_mathml(a, n%sub, NOAD_ORD)) // '</munder>'
+                        s = '<munder>' // wrap(e) // wrap(p_sub) // '</munder>'
                     else
-                        s = '<mover>' // wrap(e) // wrap(field_mathml(a, n%sup, NOAD_ORD)) // '</mover>'
+                        s = '<mover>' // wrap(e) // wrap(p_sup) // '</mover>'
                     end if
                 else if (n%sub%kind /= FIELD_EMPTY .and. n%sup%kind /= FIELD_EMPTY) then
-                    s = '<msubsup>' // wrap(e) // wrap(field_mathml(a, n%sub, NOAD_ORD)) // &
-                        wrap(field_mathml(a, n%sup, NOAD_ORD)) // '</msubsup>'
+                    s = '<msubsup>' // wrap(e) // wrap(p_sub) // &
+                        wrap(p_sup) // '</msubsup>'
                 else if (n%sub%kind /= FIELD_EMPTY) then
-                    s = '<msub>' // wrap(e) // wrap(field_mathml(a, n%sub, NOAD_ORD)) // '</msub>'
+                    s = '<msub>' // wrap(e) // wrap(p_sub) // '</msub>'
                 else
-                    s = '<msup>' // wrap(e) // wrap(field_mathml(a, n%sup, NOAD_ORD)) // '</msup>'
+                    s = '<msup>' // wrap(e) // wrap(p_sup) // '</msup>'
                 end if
             end select
         end associate
