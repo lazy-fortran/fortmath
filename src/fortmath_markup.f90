@@ -55,7 +55,7 @@ contains
         type(math_arena_t), intent(in) :: a
         integer, intent(in) :: id, body
         character(*), intent(in) :: wp
-        character(len=:), allocatable :: s, e, pr, op
+        character(len=:), allocatable :: s, e, pr, op, sub_s, sup_s, body_s
         integer :: r, c
         op = text_of(a, a%noads(id)%nucleus)
         associate (n => a%noads(id))
@@ -95,7 +95,8 @@ contains
                         s = s // '<m:e>'
                         do c = 1, n%matrix_ncols
                             if (c > 1) s = s // '<m:r>' // wp // '<m:t>&amp;</m:t></m:r>'
-                            s = s // noad_to_omml(a, cell(a, id, r, c), wp)
+                            body_s = noad_to_omml(a, cell(a, id, r, c), wp)
+                            s = s // body_s
                         end do
                         s = s // '</m:e>'
                     end do
@@ -106,7 +107,8 @@ contains
                     do r = 1, n%matrix_nrows
                         s = s // '<m:mr>'
                         do c = 1, n%matrix_ncols
-                            s = s // '<m:e>' // noad_to_omml(a, cell(a, id, r, c), wp) // '</m:e>'
+                            body_s = noad_to_omml(a, cell(a, id, r, c), wp)
+                            s = s // '<m:e>' // body_s // '</m:e>'
                         end do
                         s = s // '</m:mr>'
                     end do
@@ -118,18 +120,24 @@ contains
             case default
                 if (is_operator(a, id) .and. n%nucleus%kind /= FIELD_LIST .and. n_chars(op) == 1 &
                     .and. (body /= MATHLIST_NULL .or. n%sub%kind /= FIELD_EMPTY .or. n%sup%kind /= FIELD_EMPTY)) then
-                    s = '<m:nary><m:naryPr><m:chr m:val="' // xml_escape(op, attribute=.true.) // &
+                    ! the parts first: gfortran loses recursive results
+                    ! concatenated with the result variable
+                    sub_s = field_omml(a, n%sub, wp)
+                    sup_s = field_omml(a, n%sup, wp)
+                    body_s = body_omml(a, body, wp)
+                    pr = '<m:naryPr><m:chr m:val="' // xml_escape(op, attribute=.true.) // &
                         '"/><m:limLoc m:val="' // trim(merge("undOvr", "subSup", n%limits)) // '"/>'
-                    if (n%sub%kind == FIELD_EMPTY) s = s // '<m:subHide m:val="1"/>'
-                    if (n%sup%kind == FIELD_EMPTY) s = s // '<m:supHide m:val="1"/>'
-                    s = s // '</m:naryPr><m:sub>' // field_omml(a, n%sub, wp) // '</m:sub><m:sup>' // &
-                        field_omml(a, n%sup, wp) // '</m:sup><m:e>' // body_omml(a, body, wp) // '</m:e></m:nary>'
+                    if (n%sub%kind == FIELD_EMPTY) pr = pr // '<m:subHide m:val="1"/>'
+                    if (n%sup%kind == FIELD_EMPTY) pr = pr // '<m:supHide m:val="1"/>'
+                    s = '<m:nary>' // pr // '</m:naryPr><m:sub>' // sub_s // '</m:sub><m:sup>' // sup_s // &
+                        '</m:sup><m:e>' // body_s // '</m:e></m:nary>'
                     return
                 end if
                 if (is_operator(a, id) .and. body /= MATHLIST_NULL .and. n%sub%kind == FIELD_EMPTY .and. &
                     n%sup%kind == FIELD_EMPTY) then
-                    s = '<m:func><m:fName>' // field_omml(a, n%nucleus, wp) // '</m:fName><m:e>' // &
-                        body_omml(a, body, wp) // '</m:e></m:func>'
+                    sub_s = field_omml(a, n%nucleus, wp)
+                    body_s = body_omml(a, body, wp)
+                    s = '<m:func><m:fName>' // sub_s // '</m:fName><m:e>' // body_s // '</m:e></m:func>'
                     return
                 end if
                 ! a prescript: scripts on an empty nucleus before a group
@@ -260,14 +268,16 @@ contains
     recursive function mathml_one(a, id) result(s)
         type(math_arena_t), intent(in) :: a
         integer, intent(in) :: id
-        character(len=:), allocatable :: s, e
+        character(len=:), allocatable :: s, e, cell_s
         integer :: r, c
         associate (n => a%noads(id))
             select case (n%kind)
             case (NOAD_FRAC)
                 s = '<mfrac'
                 if (.not. n%fraction_rule) s = s // ' linethickness="0"'
-                s = s // '>' // mrow(noad_to_mathml(a, n%num_id)) // mrow(noad_to_mathml(a, n%den_id)) // '</mfrac>'
+                e = mrow(noad_to_mathml(a, n%num_id))
+                cell_s = mrow(noad_to_mathml(a, n%den_id))
+                s = s // '>' // e // cell_s // '</mfrac>'
                 e = ""
             case (NOAD_RADICAL)
                 if (n%index_id == MATHLIST_NULL) then
@@ -302,7 +312,8 @@ contains
                 do r = 1, n%matrix_nrows
                     s = s // '<mtr>'
                     do c = 1, n%matrix_ncols
-                        s = s // '<mtd>' // noad_to_mathml(a, cell(a, id, r, c)) // '</mtd>'
+                        cell_s = noad_to_mathml(a, cell(a, id, r, c))
+                        s = s // '<mtd>' // cell_s // '</mtd>'
                     end do
                     s = s // '</mtr>'
                 end do
