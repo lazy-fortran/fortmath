@@ -22,13 +22,17 @@ contains
 
     ! --- Office Math ---------------------------------------------------------
 
-    recursive function noad_to_omml(a, head) result(s)
-        !! A math list as the content of an m:oMath element.
+    recursive function noad_to_omml(a, head, rpr) result(s)
+        !! A math list as the content of an m:oMath element; `rpr`, Word's
+        !! run properties (w:rPr), goes into every math run.
         type(math_arena_t), intent(in) :: a
         integer, intent(in) :: head
-        character(len=:), allocatable :: s
+        character(*), intent(in), optional :: rpr
+        character(len=:), allocatable :: s, wp
         type(builder_t) :: b
         integer :: id, body
+        wp = ""
+        if (present(rpr)) wp = rpr
         id = head
         do while (id /= MATHLIST_NULL)
             if (id < 1 .or. id > a%n) exit
@@ -40,16 +44,17 @@ contains
                     if (.not. is_group(a, body)) body = MATHLIST_NULL
                 end if
             end if
-            call b%add(omml_one(a, id, body))
+            call b%add(omml_one(a, id, body, wp))
             id = a%noads(id)%next
             if (body /= MATHLIST_NULL) id = a%noads(body)%next
         end do
         s = b%str()
     end function noad_to_omml
 
-    recursive function omml_one(a, id, body) result(s)
+    recursive function omml_one(a, id, body, wp) result(s)
         type(math_arena_t), intent(in) :: a
         integer, intent(in) :: id, body
+        character(*), intent(in) :: wp
         character(len=:), allocatable :: s, e, pr, op
         integer :: r, c
         op = text_of(a, a%noads(id)%nucleus)
@@ -58,39 +63,39 @@ contains
             case (NOAD_FRAC)
                 pr = ""
                 if (.not. n%fraction_rule) pr = '<m:fPr><m:type m:val="noBar"/></m:fPr>'
-                s = '<m:f>' // pr // '<m:num>' // noad_to_omml(a, n%num_id) // '</m:num><m:den>' // &
-                    noad_to_omml(a, n%den_id) // '</m:den></m:f>'
+                s = '<m:f>' // pr // '<m:num>' // noad_to_omml(a, n%num_id, wp) // '</m:num><m:den>' // &
+                    noad_to_omml(a, n%den_id, wp) // '</m:den></m:f>'
             case (NOAD_RADICAL)
                 if (n%index_id == MATHLIST_NULL) then
                     s = '<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>' // &
-                        noad_to_omml(a, n%body_id) // '</m:e></m:rad>'
+                        noad_to_omml(a, n%body_id, wp) // '</m:e></m:rad>'
                 else
-                    s = '<m:rad><m:deg>' // noad_to_omml(a, n%index_id) // '</m:deg><m:e>' // &
-                        noad_to_omml(a, n%body_id) // '</m:e></m:rad>'
+                    s = '<m:rad><m:deg>' // noad_to_omml(a, n%index_id, wp) // '</m:deg><m:e>' // &
+                        noad_to_omml(a, n%body_id, wp) // '</m:e></m:rad>'
                 end if
             case (NOAD_ACC)
                 s = '<m:acc><m:accPr><m:chr m:val="' // xml_escape(codepoint_utf8(n%accent_cp), attribute=.true.) // &
-                    '"/></m:accPr><m:e>' // noad_to_omml(a, n%body_id) // '</m:e></m:acc>'
+                    '"/></m:accPr><m:e>' // noad_to_omml(a, n%body_id, wp) // '</m:e></m:acc>'
             case (NOAD_OVER)
                 if (n%accent_cp < 0) then
                     s = '<m:bar><m:barPr><m:pos m:val="' // trim(merge("bot", "top", n%accent_cp == -2)) // &
-                        '"/></m:barPr><m:e>' // noad_to_omml(a, n%body_id) // '</m:e></m:bar>'
+                        '"/></m:barPr><m:e>' // noad_to_omml(a, n%body_id, wp) // '</m:e></m:bar>'
                 else
                     s = '<m:groupChr><m:groupChrPr><m:chr m:val="' // &
                         xml_escape(codepoint_utf8(n%accent_cp), attribute=.true.) // '"/><m:pos m:val="' // &
                         trim(merge("bot", "top", n%below)) // '"/></m:groupChrPr><m:e>' // &
-                        noad_to_omml(a, n%body_id) // '</m:e></m:groupChr>'
+                        noad_to_omml(a, n%body_id, wp) // '</m:e></m:groupChr>'
                 end if
             case (NOAD_FENCE)
-                s = omml_fence(a, id)
+                s = omml_fence(a, id, wp)
             case (NOAD_MATRIX)
                 if (n%matrix_align) then
                     s = '<m:eqArr>'
                     do r = 1, n%matrix_nrows
                         s = s // '<m:e>'
                         do c = 1, n%matrix_ncols
-                            if (c > 1) s = s // '<m:r><m:t>&amp;</m:t></m:r>'
-                            s = s // noad_to_omml(a, cell(a, id, r, c))
+                            if (c > 1) s = s // '<m:r>' // wp // '<m:t>&amp;</m:t></m:r>'
+                            s = s // noad_to_omml(a, cell(a, id, r, c), wp)
                         end do
                         s = s // '</m:e>'
                     end do
@@ -101,7 +106,7 @@ contains
                     do r = 1, n%matrix_nrows
                         s = s // '<m:mr>'
                         do c = 1, n%matrix_ncols
-                            s = s // '<m:e>' // noad_to_omml(a, cell(a, id, r, c)) // '</m:e>'
+                            s = s // '<m:e>' // noad_to_omml(a, cell(a, id, r, c), wp) // '</m:e>'
                         end do
                         s = s // '</m:mr>'
                     end do
@@ -117,29 +122,29 @@ contains
                         '"/><m:limLoc m:val="' // trim(merge("undOvr", "subSup", n%limits)) // '"/>'
                     if (n%sub%kind == FIELD_EMPTY) s = s // '<m:subHide m:val="1"/>'
                     if (n%sup%kind == FIELD_EMPTY) s = s // '<m:supHide m:val="1"/>'
-                    s = s // '</m:naryPr><m:sub>' // field_omml(a, n%sub) // '</m:sub><m:sup>' // &
-                        field_omml(a, n%sup) // '</m:sup><m:e>' // body_omml(a, body) // '</m:e></m:nary>'
+                    s = s // '</m:naryPr><m:sub>' // field_omml(a, n%sub, wp) // '</m:sub><m:sup>' // &
+                        field_omml(a, n%sup, wp) // '</m:sup><m:e>' // body_omml(a, body, wp) // '</m:e></m:nary>'
                     return
                 end if
                 if (is_operator(a, id) .and. body /= MATHLIST_NULL .and. n%sub%kind == FIELD_EMPTY .and. &
                     n%sup%kind == FIELD_EMPTY) then
-                    s = '<m:func><m:fName>' // field_omml(a, n%nucleus) // '</m:fName><m:e>' // &
-                        body_omml(a, body) // '</m:e></m:func>'
+                    s = '<m:func><m:fName>' // field_omml(a, n%nucleus, wp) // '</m:fName><m:e>' // &
+                        body_omml(a, body, wp) // '</m:e></m:func>'
                     return
                 end if
                 ! a prescript: scripts on an empty nucleus before a group
-                e = field_omml(a, n%nucleus)
+                e = field_omml(a, n%nucleus, wp)
                 if (n%stack .and. n%sub%kind /= FIELD_EMPTY) then
-                    s = '<m:limLow><m:e>' // e // '</m:e><m:lim>' // field_omml(a, n%sub) // '</m:lim></m:limLow>'
+                    s = '<m:limLow><m:e>' // e // '</m:e><m:lim>' // field_omml(a, n%sub, wp) // '</m:lim></m:limLow>'
                 else if (n%stack .and. n%sup%kind /= FIELD_EMPTY) then
-                    s = '<m:limUpp><m:e>' // e // '</m:e><m:lim>' // field_omml(a, n%sup) // '</m:lim></m:limUpp>'
+                    s = '<m:limUpp><m:e>' // e // '</m:e><m:lim>' // field_omml(a, n%sup, wp) // '</m:lim></m:limUpp>'
                 else if (n%sub%kind /= FIELD_EMPTY .and. n%sup%kind /= FIELD_EMPTY) then
-                    s = '<m:sSubSup><m:e>' // e // '</m:e><m:sub>' // field_omml(a, n%sub) // '</m:sub><m:sup>' // &
-                        field_omml(a, n%sup) // '</m:sup></m:sSubSup>'
+                    s = '<m:sSubSup><m:e>' // e // '</m:e><m:sub>' // field_omml(a, n%sub, wp) // '</m:sub><m:sup>' // &
+                        field_omml(a, n%sup, wp) // '</m:sup></m:sSubSup>'
                 else if (n%sub%kind /= FIELD_EMPTY) then
-                    s = '<m:sSub><m:e>' // e // '</m:e><m:sub>' // field_omml(a, n%sub) // '</m:sub></m:sSub>'
+                    s = '<m:sSub><m:e>' // e // '</m:e><m:sub>' // field_omml(a, n%sub, wp) // '</m:sub></m:sSub>'
                 else if (n%sup%kind /= FIELD_EMPTY) then
-                    s = '<m:sSup><m:e>' // e // '</m:e><m:sup>' // field_omml(a, n%sup) // '</m:sup></m:sSup>'
+                    s = '<m:sSup><m:e>' // e // '</m:e><m:sup>' // field_omml(a, n%sup, wp) // '</m:sup></m:sSup>'
                 else
                     s = e
                 end if
@@ -147,11 +152,12 @@ contains
         end associate
     end function omml_one
 
-    recursive function omml_fence(a, id) result(s)
+    recursive function omml_fence(a, id, wp) result(s)
         !! m:d: elements between separators where the list has them (a
         !! NOAD_STYLE first, then groups and separator characters), else one.
         type(math_arena_t), intent(in) :: a
         integer, intent(in) :: id
+        character(*), intent(in) :: wp
         character(len=:), allocatable :: s, sep, elements
         integer :: k
         sep = ""
@@ -162,7 +168,7 @@ contains
                 k = a%noads(k)%next
                 do while (k /= MATHLIST_NULL)
                     if (is_group(a, k)) then
-                        elements = elements // '<m:e>' // noad_to_omml(a, a%noads(k)%nucleus%list_id) // '</m:e>'
+                        elements = elements // '<m:e>' // noad_to_omml(a, a%noads(k)%nucleus%list_id, wp) // '</m:e>'
                     else
                         sep = text_of(a, a%noads(k)%nucleus)
                     end if
@@ -170,7 +176,7 @@ contains
                 end do
             end if
         end if
-        if (len(elements) == 0) elements = '<m:e>' // noad_to_omml(a, a%noads(id)%body_id) // '</m:e>'
+        if (len(elements) == 0) elements = '<m:e>' // noad_to_omml(a, a%noads(id)%body_id, wp) // '</m:e>'
         s = '<m:d><m:dPr><m:begChr m:val="' // xml_escape(delim(a%noads(id)%left_delim_cp), attribute=.true.) // &
             '"/>'
         if (len(sep) > 0) s = s // '<m:sepChr m:val="' // xml_escape(sep, attribute=.true.) // '"/>'
@@ -178,26 +184,28 @@ contains
             '"/></m:dPr>' // elements // '</m:d>'
     end function omml_fence
 
-    recursive function body_omml(a, body) result(s)
+    recursive function body_omml(a, body, wp) result(s)
         type(math_arena_t), intent(in) :: a
         integer, intent(in) :: body
+        character(*), intent(in) :: wp
         character(len=:), allocatable :: s
         s = ""
-        if (body /= MATHLIST_NULL) s = noad_to_omml(a, a%noads(body)%nucleus%list_id)
+        if (body /= MATHLIST_NULL) s = noad_to_omml(a, a%noads(body)%nucleus%list_id, wp)
     end function body_omml
 
-    recursive function field_omml(a, f) result(s)
+    recursive function field_omml(a, f, wp) result(s)
         !! A field as runs: a list as its OMML, characters and text as m:r.
         type(math_arena_t), intent(in) :: a
         type(math_field_t), intent(in) :: f
+        character(*), intent(in) :: wp
         character(len=:), allocatable :: s, rpr
         s = ""
         select case (f%kind)
         case (FIELD_LIST)
-            s = noad_to_omml(a, f%list_id)
+            s = noad_to_omml(a, f%list_id, wp)
         case (FIELD_CHAR, FIELD_TEXT)
             rpr = omml_style(f)
-            s = '<m:r>' // rpr // '<m:t xml:space="preserve">' // xml_escape(text_of(a, f)) // '</m:t></m:r>'
+            s = '<m:r>' // rpr // wp // '<m:t xml:space="preserve">' // xml_escape(text_of(a, f)) // '</m:t></m:r>'
         end select
     end function field_omml
 
@@ -207,8 +215,10 @@ contains
         type(math_field_t), intent(in) :: f
         character(len=:), allocatable :: s
         s = ""
+        ! upright text of several characters (a name, words): normal text,
+        ! which Office keeps as one run
         if (f%kind == FIELD_TEXT .and. f%variant == MV_UPRIGHT .and. allocated(f%text)) then
-            if (len(f%text) > 1 .and. verify(f%text, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") > 0) then
+            if (n_chars(f%text) > 1) then
                 s = '<m:rPr><m:nor/></m:rPr>'
                 return
             end if
