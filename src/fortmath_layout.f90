@@ -772,6 +772,10 @@ contains
         type(math_box_t) :: num, den
         real(dp) :: u, v, t, axis, gap, w, pad
         logical :: disp
+        if (a%noads(id)%skewed) then
+            call layout_skewed(font, cx, a, id, style, box)
+            return
+        end if
         disp = style < MS_TEXT
         call layout_list(font, cx, a, a%noads(id)%num_id, num_style(style), num)
         call layout_list(font, cx, a, a%noads(id)%den_id, den_style(style), den)
@@ -817,6 +821,44 @@ contains
         box%asc = max(u + num%asc, axis + t / 2)
         box%desc = max(v + den%desc, t / 2 - axis)
     end subroutine layout_fraction
+
+    recursive subroutine layout_skewed(font, cx, a, id, style, box)
+        !! A skewed fraction as Office sets it: numerator and denominator a
+        !! script level below a fraction's, the numerator's foot half the
+        !! skewed vertical gap above the axis, the denominator lowered as a
+        !! subscript, and a slash scaled to reach from the denominator's foot
+        !! to the numerator's top (PowerPoint 2024, Cambria Math).
+        type(font_t), intent(in) :: font
+        type(ctx_t), intent(in) :: cx
+        type(math_arena_t), intent(in) :: a
+        integer, intent(in) :: id, style
+        type(math_box_t), intent(out) :: box
+        type(math_box_t) :: num, den, bar
+        real(dp) :: u, v, top, foot, sz, s, x
+        integer :: g, x0, y0, x1, y1
+        call layout_list(font, cx, a, a%noads(id)%num_id, sup_style(num_style(style)), num)
+        call layout_list(font, cx, a, a%noads(id)%den_id, ior(sup_style(num_style(style)), 1), den)
+        u = k(font, cx, MATH_AXIS_HEIGHT, style) + k(font, cx, MATH_SKEWED_FRACTION_VERTICAL_GAP, style) / 2 &
+            + num%desc
+        v = k(font, cx, MATH_SUBSCRIPT_SHIFT_DOWN, style)
+        top = u + num%asc
+        foot = v + den%desc
+        g = font_glyph_index(font, 47)
+        call font_glyph_extents(font, g, x0, y0, x1, y1)
+        sz = style_size(font, cx, style)
+        if (y1 > y0) sz = max(sz, (top + foot) * cx%upem / (y1 - y0))
+        call glyph_box(font, cx, g, 47, sz, bar)
+        s = sz / cx%upem
+        ! the slash's ink from the numerator's end, the denominator a
+        ! twentieth of the size into the slash's ink
+        x = num%w - x0 * s
+        call place(box, num, 0.0_dp, -u)
+        call place(box, bar, x, foot + y0 * s)
+        call place(box, den, x + x1 * s - 0.06_dp * style_size(font, cx, style), v)
+        box%w = x + x1 * s - 0.06_dp * style_size(font, cx, style) + den%w
+        box%asc = max(top, y1 * s - foot - y0 * s)
+        box%desc = max(foot, 0.0_dp)
+    end subroutine layout_skewed
 
     recursive subroutine layout_radical(font, cx, a, id, style, box)
         type(font_t), intent(in) :: font

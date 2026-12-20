@@ -96,6 +96,7 @@ module fortmath_list
         integer :: left_delim_cp = 0 ! fence left delimiter
         integer :: right_delim_cp = 0 ! fence right delimiter
         logical :: fraction_rule = .true. ! false for a binomial atop stack
+        logical :: skewed = .false. ! numerator and denominator beside a slash
         logical :: text_run = .false. ! quoted Typst text, with text shaping
         logical :: text_space_before = .false. ! source whitespace before text
         logical :: text_space_after = .false. ! source whitespace after text

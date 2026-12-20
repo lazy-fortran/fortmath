@@ -31,6 +31,7 @@ program test_layout
     call check_spacing()
     call check_superscript()
     call check_fraction()
+    call check_skewed()
     call check_display_sum()
     call check_radical()
     call check_fence()
@@ -140,6 +141,37 @@ contains
         call check(rules == 1, "fraction: one rule")
         call check(abs(box%items(1)%y + u) < TOL, "fraction: numerator shift")
     end subroutine check_fraction
+
+    subroutine check_skewed()
+        !! A skewed 1/2 in text style: both digits at script-script size, the
+        !! 1's foot half SkewedFractionVerticalGap above the axis, the 2
+        !! lowered by SubscriptShiftDown, the slash's ink from the 2's foot
+        !! to at least the 1's top.
+        type(math_arena_t) :: a
+        type(math_box_t) :: box
+        integer :: head
+        real(dp) :: scale, top, bottom, u, v, stop, sbottom, size
+        scale = font_math_constant(font, MATH_SCRIPT_SCRIPT_PERCENT_SCALE_DOWN) / 100.0_dp
+        call latex_math_parse("\frac{1}{2}", a, head)
+        a%noads(head)%skewed = .true.
+        call math_layout(font, a, head, PT, .false., box)
+        call check(box%n == 3, "skewed: two digits and a slash")
+        if (box%n /= 3) return
+        call check(abs(box%items(1)%size - PT * scale) < TOL .and. abs(box%items(3)%size - PT * scale) < TOL, &
+            "skewed: script-script size")
+        u = c(MATH_AXIS_HEIGHT) + c(MATH_SKEWED_FRACTION_VERTICAL_GAP) / 2
+        v = c(MATH_SUBSCRIPT_SHIFT_DOWN)
+        call check(abs(box%items(1)%y + u) < TOL, "skewed: numerator above the axis")
+        call check(abs(box%items(3)%y - v) < TOL, "skewed: denominator lowered")
+        call ink(49, scale, top, bottom)
+        size = box%items(2)%size
+        call ink(47, size / PT, stop, sbottom)
+        call check(box%items(2)%y - stop <= -(u + top) + 1e-6_dp, "skewed: slash up to the numerator's top")
+        call ink(50, scale, top, bottom)
+        call check(abs((box%items(2)%y + sbottom) - (v + bottom)) < 1e-6_dp, &
+            "skewed: slash down to the denominator's foot")
+        call check(box%items(2)%x > box%items(1)%x .and. box%items(3)%x > box%items(2)%x, "skewed: side by side")
+    end subroutine check_skewed
 
     subroutine check_display_sum()
         !! \sum in display style: a size variant at least DisplayOperatorMinHeight
