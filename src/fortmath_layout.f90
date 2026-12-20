@@ -636,7 +636,7 @@ contains
                 end if
             end do
         end if
-        shift = (box%asc - box%desc) / 2 - k(font, cx, MATH_AXIS_HEIGHT, style)
+        shift = k(font, cx, MATH_AXIS_HEIGHT, style) - (box%asc - box%desc) / 2
         call shift_box(box, shift)
     end subroutine large_operator
 
@@ -758,7 +758,7 @@ contains
         if (cx%opt%delimiter_extent) half = (asc + desc) / 2
         need = max(2 * half * cx%opt%delimiter_factor, 2 * half - cx%opt%delimiter_shortfall * sz)
         call stretch(font, cx, cp, sz, need, .false., box)
-        call shift_box(box, (box%asc - box%desc) / 2 - axis)
+        call shift_box(box, axis - (box%asc - box%desc) / 2)
     end subroutine delimiter
 
     ! --- constructions ------------------------------------------------------

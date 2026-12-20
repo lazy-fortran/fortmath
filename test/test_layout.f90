@@ -6,7 +6,7 @@ program test_layout
     use fortfont, only: font_t, font_open_file, font_glyph_index, font_advance_units, &
         font_glyph_extents, font_math_constant
     use fortfont_math
-    use fortmath_list, only: math_arena_t, math_arena_init, new_noad, FIELD_TEXT
+    use fortmath_list, only: math_arena_t, math_arena_init, new_noad, FIELD_TEXT, NOAD_FENCE
     use fortmath_tex, only: latex_math_parse
     use fortmath_layout
     implicit none
@@ -205,10 +205,12 @@ contains
 
     subroutine check_fence()
         !! \left( ... \right) around a tall fraction: each delimiter at least
-        !! 0.901 of twice the formula's larger extent from the axis.
+        !! 0.901 of twice the formula's larger extent from the axis; a
+        !! delimiter's ink centred on the axis.
         type(math_box_t) :: box, body
+        type(math_arena_t) :: a
         real(dp) :: axis, need, top, bottom, f
-        integer :: j, x0, y0, x1, y1
+        integer :: j, x0, y0, x1, y1, body_id, fence
         axis = c(MATH_AXIS_HEIGHT)
         call lay("\frac{\frac{a}{b}}{\frac{c}{d}}", .true., body)
         need = 2 * max(body%asc - axis, body%desc + axis) * 0.901_dp
@@ -225,6 +227,17 @@ contains
         end do
         call check(top - bottom >= need, "fence: the left delimiter covers the formula")
         call check(box%w > body%w, "fence: delimiters beside the formula")
+        ! an arrow, whose ink is not centred on the axis by design: moved there
+        call latex_math_parse("x", a, body_id)
+        fence = new_noad(a)
+        a%noads(fence)%kind = NOAD_FENCE
+        a%noads(fence)%body_id = body_id
+        a%noads(fence)%left_delim_cp = int(z'2191')
+        call math_layout(font, a, fence, PT, .false., box)
+        call check(box%items(1)%codepoint == int(z'2191'), "fence: an arrow first")
+        call font_glyph_extents(font, box%items(1)%glyph, x0, y0, x1, y1)
+        f = box%items(1)%size / font%sfnt%units_per_em
+        call check(abs((-box%items(1)%y + (y0 + y1) * f / 2) - axis) < 1e-6_dp, "fence: an arrow centred on the axis")
     end subroutine check_fence
 
     subroutine check_text_run()
