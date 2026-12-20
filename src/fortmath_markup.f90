@@ -72,6 +72,7 @@ contains
             case (NOAD_FRAC)
                 pr = ""
                 if (.not. n%fraction_rule) pr = '<m:fPr><m:type m:val="noBar"/></m:fPr>'
+                if (n%skewed) pr = '<m:fPr><m:type m:val="skw"/></m:fPr>'
                 s = '<m:f>' // pr // '<m:num>' // p_num // '</m:num><m:den>' // &
                     p_den // '</m:den></m:f>'
             case (NOAD_RADICAL)
@@ -295,6 +296,7 @@ contains
             case (NOAD_FRAC)
                 s = '<mfrac'
                 if (.not. n%fraction_rule) s = s // ' linethickness="0"'
+                if (n%skewed) s = s // ' bevelled="true"'
                 e = mrow(p_num)
                 cell_s = mrow(p_den)
                 s = s // '>' // e // cell_s // '</mfrac>'
@@ -553,6 +555,7 @@ contains
             a%noads(id)%num_id = k(1)
             a%noads(id)%den_id = k(2)
             a%noads(id)%fraction_rule = xml_attr(x, e, "linethickness") /= "0"
+            a%noads(id)%skewed = xml_attr(x, e, "bevelled") == "true"
             call append(a, head, tail, id)
         case ("msqrt", "mroot")
             if (local == "msqrt") then
