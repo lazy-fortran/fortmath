@@ -823,8 +823,8 @@ contains
     end subroutine layout_fraction
 
     recursive subroutine layout_skewed(font, cx, a, id, style, box)
-        !! A skewed fraction as Office sets it: numerator and denominator a
-        !! script level below a fraction's, the numerator's foot half the
+        !! A skewed fraction as Office sets it: numerator and denominator in
+        !! a fraction's styles, the numerator's foot half the
         !! skewed vertical gap above the axis, the denominator lowered as a
         !! subscript, and a slash scaled to reach from the denominator's foot
         !! to the numerator's top (PowerPoint 2024, Cambria Math).
@@ -836,8 +836,8 @@ contains
         type(math_box_t) :: num, den, bar
         real(dp) :: u, v, top, foot, sz, s, x
         integer :: g, x0, y0, x1, y1
-        call layout_list(font, cx, a, a%noads(id)%num_id, sup_style(num_style(style)), num)
-        call layout_list(font, cx, a, a%noads(id)%den_id, ior(sup_style(num_style(style)), 1), den)
+        call layout_list(font, cx, a, a%noads(id)%num_id, num_style(style), num)
+        call layout_list(font, cx, a, a%noads(id)%den_id, den_style(style), den)
         u = k(font, cx, MATH_AXIS_HEIGHT, style) + k(font, cx, MATH_SKEWED_FRACTION_VERTICAL_GAP, style) / 2 &
             + num%desc
         v = k(font, cx, MATH_SUBSCRIPT_SHIFT_DOWN, style)

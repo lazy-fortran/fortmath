@@ -143,7 +143,7 @@ contains
     end subroutine check_fraction
 
     subroutine check_skewed()
-        !! A skewed 1/2 in text style: both digits at script-script size, the
+        !! A skewed 1/2 in text style: both digits at script size, the
         !! 1's foot half SkewedFractionVerticalGap above the axis, the 2
         !! lowered by SubscriptShiftDown, the slash's ink from the 2's foot
         !! to at least the 1's top.
@@ -151,14 +151,14 @@ contains
         type(math_box_t) :: box
         integer :: head
         real(dp) :: scale, top, bottom, u, v, stop, sbottom, size
-        scale = font_math_constant(font, MATH_SCRIPT_SCRIPT_PERCENT_SCALE_DOWN) / 100.0_dp
+        scale = font_math_constant(font, MATH_SCRIPT_PERCENT_SCALE_DOWN) / 100.0_dp
         call latex_math_parse("\frac{1}{2}", a, head)
         a%noads(head)%skewed = .true.
         call math_layout(font, a, head, PT, .false., box)
         call check(box%n == 3, "skewed: two digits and a slash")
         if (box%n /= 3) return
         call check(abs(box%items(1)%size - PT * scale) < TOL .and. abs(box%items(3)%size - PT * scale) < TOL, &
-            "skewed: script-script size")
+            "skewed: script size")
         u = c(MATH_AXIS_HEIGHT) + c(MATH_SKEWED_FRACTION_VERTICAL_GAP) / 2
         v = c(MATH_SUBSCRIPT_SHIFT_DOWN)
         call check(abs(box%items(1)%y + u) < TOL, "skewed: numerator above the axis")
