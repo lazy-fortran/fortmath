@@ -12,7 +12,6 @@ module fortmath_typst
     !! abs, norm, expval, sqrt, root, bold/upright/italic/bb/cal). Unknown
     !! functions degrade to an upright name followed by a parenthesised argument
     !! list.
-    use, intrinsic :: iso_fortran_env, only: dp => real64
     use fortmath_list, only: math_arena_t, math_arena_init, new_noad, &
         MATHLIST_NULL, FIELD_EMPTY, FIELD_LIST, FIELD_TEXT, math_field_t, &
         NOAD_ORD, NOAD_OP, NOAD_BIN, NOAD_REL, NOAD_OPEN, NOAD_CLOSE, &
