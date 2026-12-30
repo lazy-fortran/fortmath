@@ -16,8 +16,8 @@ implicit-external = false
 source-form = "free"
 
 [dependencies]
-fortstd = { git = "https://github.com/lazy-fortran/fortstd.git", rev = "ebe02fcfca0480b70edd64e4e1cfb676d4735f66" }
-fortfont = { git = "https://github.com/lazy-fortran/fortfont.git", rev = "daff12d5dd85342efd98a167c19cbc92c74ed712" }
+fortstd = { git = "https://github.com/lazy-fortran/fortstd.git", rev = "6ecef9d0ccc33817b6fc8398061ef749d118e2e1" }
+fortfont = { git = "https://github.com/lazy-fortran/fortfont.git", rev = "a61db41c50f7f080a504cf9d9d26790aae3cb8f7" }
 
 [extra.fo]
 raise-pins = true
